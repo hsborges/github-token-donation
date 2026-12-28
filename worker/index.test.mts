@@ -27,11 +27,13 @@ const server = createTestHarness({
 const realFetch = globalThis.fetch;
 let githubStatus = 200;
 const mockedFetch: typeof fetch = async (input, init) => {
-  const { url } = new Request(input, init);
+  const { url, headers } = new Request(input, init);
   if (url === "https://github.com/login/oauth/access_token") {
     return Response.json({ access_token: TOKEN });
   }
   if (url === "https://api.github.com/user") {
+    // Like the real API. Workers, unlike Node, send no User-Agent by default
+    if (!headers.get("User-Agent")) return new Response(null, { status: 403 });
     return Response.json(
       { id: 42, login: "octocat", name: "Octó; cat", email: null, avatar_url: "https://x" },
       { status: githubStatus, headers: { "X-OAuth-Scopes": "public_repo, read:user" } },

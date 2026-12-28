@@ -109,6 +109,7 @@ async function donate(req: Request, env: Env) {
   return redirect(
     home,
     clearState,
+    serverCookie("access_token", "", 0), // legacy cookie that exposed the token to the browser
     serverCookie(DONATION_COOKIE, JSON.stringify(donor), 60 * 60 * 24 * 365),
   );
 }
