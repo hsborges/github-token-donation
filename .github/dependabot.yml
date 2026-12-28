@@ -23,9 +23,6 @@ updates:
       # TypeScript 7 has no JS API yet, which Next.js needs for build-time type checking
       - dependency-name: typescript
         update-types: [version-update:semver-major, version-update:semver-minor]
-      # next-auth v5 is still in beta
-      - dependency-name: next-auth
-        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /

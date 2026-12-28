@@ -1,56 +1,23 @@
-import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import type { DonationOutcome, GitHubToken, GitHubUser } from "@/lib/types";
-
-const SCHEMA = `
-  CREATE TABLE IF NOT EXISTS tokens (
-    user_id      INTEGER PRIMARY KEY,
-    login        TEXT NOT NULL,
-    name         TEXT,
-    access_token TEXT NOT NULL,
-    scopes       TEXT NOT NULL DEFAULT '[]',
-    profile      TEXT NOT NULL,
-    donated_at   TEXT NOT NULL
-  ) STRICT;
-  CREATE INDEX IF NOT EXISTS tokens_donated_at ON tokens (donated_at);
-`;
+import type { DonatedToken, DonationOutcome, GitHubToken } from "@/lib/types";
 
 interface TokenRow {
   user_id: number;
+  login: string;
+  name: string | null;
   access_token: string;
   scopes: string;
-  profile: string;
   donated_at: string;
 }
 
-const globalForDb = globalThis as unknown as { db?: DatabaseSync };
-
-// Single connection reused across requests (and across hot reloads in dev)
-function getDb(): DatabaseSync {
-  if (!globalForDb.db) {
-    const file = process.env.DB_PATH || "data/tokens.db";
-    // The database is runtime data: keep Turbopack from tracing the whole project into the build
-    if (file !== ":memory:") {
-      mkdirSync(dirname(resolve(/*turbopackIgnore: true*/ file)), { recursive: true });
-    }
-
-    const db = new DatabaseSync(file);
-    db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
-    db.exec(SCHEMA);
-    globalForDb.db = db;
-  }
-  return globalForDb.db;
-}
-
 // Upserts by GitHub user id: donating again replaces the stored token (e.g. with new scopes)
-export function saveToken(token: GitHubToken): DonationOutcome {
-  const db = getDb();
+export async function saveToken(db: D1Database, token: GitHubToken): Promise<DonationOutcome> {
   const existed =
-    db.prepare("SELECT 1 FROM tokens WHERE user_id = ?").get(token.user.id) !== undefined;
+    (await db.prepare("SELECT 1 FROM tokens WHERE user_id = ?").bind(token.user.id).first()) !==
+    null;
 
-  db.prepare(
-    `INSERT INTO tokens (user_id, login, name, access_token, scopes, profile, donated_at)
+  await db
+    .prepare(
+      `INSERT INTO tokens (user_id, login, name, access_token, scopes, profile, donated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id) DO UPDATE SET
          login = excluded.login,
@@ -59,30 +26,33 @@ export function saveToken(token: GitHubToken): DonationOutcome {
          scopes = excluded.scopes,
          profile = excluded.profile,
          donated_at = excluded.donated_at`,
-  ).run(
-    token.user.id,
-    token.user.login,
-    token.user.name ?? null,
-    token.access_token,
-    JSON.stringify(token.scopes ?? []),
-    JSON.stringify(token.user),
-    token.donated_at.toISOString(),
-  );
+    )
+    .bind(
+      token.user.id,
+      token.user.login,
+      token.user.name ?? null,
+      token.access_token,
+      JSON.stringify(token.scopes ?? []),
+      JSON.stringify(token.user),
+      token.donated_at.toISOString(),
+    )
+    .run();
 
   return existed ? "updated" : "created";
 }
 
-export function listTokens(): GitHubToken[] {
-  const rows = getDb()
+// Leaves `profile` out: parsing it for every token would eat the free plan's 10 ms of CPU
+export async function listTokens(db: D1Database): Promise<DonatedToken[]> {
+  const { results } = await db
     .prepare(
-      "SELECT user_id, access_token, scopes, profile, donated_at FROM tokens ORDER BY donated_at DESC",
+      "SELECT user_id, login, name, access_token, scopes, donated_at FROM tokens ORDER BY donated_at DESC",
     )
-    .all() as unknown as TokenRow[];
+    .all<TokenRow>();
 
-  return rows.map((row) => ({
-    user: { ...(JSON.parse(row.profile) as GitHubUser), id: row.user_id },
+  return results.map((row) => ({
+    user: { id: row.user_id, login: row.login, name: row.name },
     access_token: row.access_token,
     scopes: JSON.parse(row.scopes) as string[],
-    donated_at: new Date(row.donated_at),
+    donated_at: row.donated_at,
   }));
 }

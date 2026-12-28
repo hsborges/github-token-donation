@@ -1,0 +1,8 @@
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Exported without an extension, so its type can't be inferred
+/apple-icon
+  Content-Type: image/png

@@ -5,7 +5,7 @@ import { createTheme, type ThemeOptions, ThemeProvider } from "@mui/material/sty
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import { Roboto } from "next/font/google";
 import * as React from "react";
-import type { Locale } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n/client";
 
 const roboto = Roboto({
   weight: ["300", "400", "500", "700"],
@@ -49,13 +49,8 @@ const themeOptions: ThemeOptions = {
 // MUI's own locale packs translate built-in texts (pagination labels, aria-labels, …)
 const muiLocales = { en: enUS, "pt-BR": ptBR };
 
-export default function ThemeRegistry({
-  locale,
-  children,
-}: {
-  locale: Locale;
-  children: React.ReactNode;
-}) {
+export default function ThemeRegistry({ children }: { children: React.ReactNode }) {
+  const { locale } = useI18n();
   const theme = React.useMemo(() => createTheme(themeOptions, muiLocales[locale]), [locale]);
 
   return (

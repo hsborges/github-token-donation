@@ -47,12 +47,12 @@ export const ptBR: Dictionary = {
   },
   login: {
     title: "Admin",
-    user: "Usuário",
+    email: "E-mail",
     password: "Senha",
     showPassword: "Mostrar senha",
     hidePassword: "Ocultar senha",
     submit: "Entrar",
-    invalid: "Usuário ou senha inválidos",
+    invalid: "E-mail ou senha inválidos",
   },
   admin: {
     title: "Tokens doados",

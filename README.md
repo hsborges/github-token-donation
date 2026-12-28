@@ -5,8 +5,11 @@
 [![CI](https://github.com/hsborges/github-token-donation/actions/workflows/ci.yml/badge.svg)](https://github.com/hsborges/github-token-donation/actions/workflows/ci.yml)
 
 A small [Next.js](https://nextjs.org/) app for collecting GitHub OAuth access tokens donated by people who want to support
-research projects that mine GitHub data. Donors authorize a GitHub OAuth App; the resulting token is stored in SQLite and
-listed in a password-protected admin area.
+research projects that mine GitHub data. Donors authorize a GitHub OAuth App; the resulting token is stored in a database
+and listed in a password-protected admin area.
+
+It runs on [Cloudflare Workers](https://developers.cloudflare.com/workers/) and is designed to fit the free plan: the
+pages are a static export and only `/api/*` runs code (a small Worker backed by a D1 database).
 
 ## How it works
 
@@ -27,11 +30,12 @@ Requirements: Node.js 24 (see `.nvmrc`) and Yarn 1. Docker is optional (Mailpit,
 ```bash
 docker compose up -d   # optional: Mailpit on :1025 (UI on :8025)
 yarn install
-yarn dev
+yarn dev:api           # API: Worker and local D1 database on :8790
+yarn dev               # in another terminal: pages on :3000, forwarding /api to the Worker
 ```
 
-Then open <http://localhost:3000>. No `.env` copy is needed: `next dev` loads the development defaults from
-[`.env.development`](.env.development) (admin login `admin` / `admin`, Mailpit, local SQLite file). Only the GitHub
+Then open <http://localhost:3000>. No `.env` copy is needed: `yarn dev:api` loads the development defaults from
+[`.env.development`](.env.development) (admin login `admin@localhost` / `admin`, Mailpit). Only the GitHub
 OAuth credentials are personal; put them in `.env.local` (gitignored, overrides `.env.development`):
 
 ```bash
@@ -39,28 +43,27 @@ GH_CLIENT_ID=...
 GH_CLIENT_SECRET=...
 ```
 
+To try the production build, run `yarn build` and open the Worker directly at <http://localhost:8790>.
+
 ### GitHub OAuth App
 
 Create an OAuth App at <https://github.com/settings/developers> and set the **Authorization callback URL** to
-`<NEXTAUTH_URL>/api/github` (e.g. `http://localhost:3000/api/github`). Put its client id and secret in `GH_CLIENT_ID` and
+`<APP_URL>/api/github` (e.g. `http://localhost:3000/api/github`). Put its client id and secret in `GH_CLIENT_ID` and
 `GH_CLIENT_SECRET` (`.env.local` for development).
 
 ### Database
 
-Tokens are stored with Node's built-in [`node:sqlite`](https://nodejs.org/api/sqlite.html) (no extra
-dependency) in the file set by `DB_PATH` (default `data/tokens.db`), created on first use. The app needs a persistent,
-writable disk and a single instance, so it does not fit serverless hosts. The file holds every token in plain text:
-keep it out of the repository and `public/`, restrict its permissions and back it up regularly, e.g.
-`sqlite3 data/tokens.db ".backup backup.db"`.
+Tokens are stored in [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite). The schema lives in
+[`migrations/`](migrations); `yarn dev:api` applies it to a local database in `.wrangler/`. The database holds every token
+in plain text: keep copies out of the repository, and restrict who can access the Cloudflare account.
 
 ### Environment variables
 
-All variables are listed and documented in [`.env.development`](.env.development). They are read at runtime on the
-server, so changing them only needs a restart.
-
-`.env.development` is only loaded by `next dev`. In production (`next build` / `next start`) define every variable in
-the host environment or in `.env.production.local`, with real values: your domain in `NEXTAUTH_URL`, a generated
-`NEXTAUTH_SECRET`, strong admin credentials and your SMTP server.
+All variables are listed and documented in [`.env.development`](.env.development), which is only used by `yarn dev:api`.
+They belong to the Worker and are read at runtime, so the pages never contain them. In production, define every variable
+in the Worker with real values: your domain in `APP_URL`, a long random `ADMIN_PASSWORD_SECRET` (it also
+signs the admin session, so a weak one could be guessed from a leaked cookie) and your SMTP server (port 25 is blocked on
+Workers; use 465 with `SMTP_AUTH=true`).
 
 ### Languages
 
@@ -71,22 +74,23 @@ typecheck fails otherwise). Admin notification emails use `ADMIN_LOCALE` (defaul
 
 ## Scripts
 
-| Command          | Description                        |
-| ---------------- | ---------------------------------- |
-| `yarn dev`       | Start the development server       |
-| `yarn build`     | Production build                   |
-| `yarn start`     | Serve the production build         |
-| `yarn lint`      | Lint and format check with Biome   |
-| `yarn typecheck` | Generate route types and run `tsc` |
-| `yarn format`    | Apply Biome formatting and fixes   |
-| `yarn np`        | Bump the version, tag and release  |
+| Command          | Description                         |
+| ---------------- | ----------------------------------- |
+| `yarn dev`       | Start the pages (needs `dev:api`)   |
+| `yarn dev:api`   | Start the API with a local D1       |
+| `yarn build`     | Static export of the pages (`out`)  |
+| `yarn test`      | Test the API in the Workers runtime |
+| `yarn lint`      | Lint and format check with Biome    |
+| `yarn typecheck` | Generate route types and run `tsc`  |
+| `yarn format`    | Apply Biome formatting and fixes    |
+| `yarn np`        | Bump the version, tag and release   |
 
 Commits must follow [Conventional Commits](https://www.conventionalcommits.org/) (enforced by commitlint via Husky and
 in CI).
 
 ## Continuous integration
 
-- **CI** (`.github/workflows/ci.yml`): Biome lint/format, typecheck and build on every push and pull request.
+- **CI** (`.github/workflows/ci.yml`): Biome lint/format, typecheck, build and tests on every push and pull request.
 - **Commitlint** (`.github/workflows/commitlint.yml`): validates the commit messages of pull requests.
 - **Dependabot** (`.github/dependabot.yml`): weekly, grouped updates for npm packages and GitHub Actions.
 

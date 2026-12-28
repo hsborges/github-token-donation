@@ -19,12 +19,11 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
+import { usePathname } from "next/navigation";
 import * as React from "react";
 import Logo from "@/components/Logo";
+import { useMe } from "@/lib/api";
 import { type Locale, localeLabels, locales } from "@/lib/i18n";
-import { setLocale } from "@/lib/i18n/actions";
 import { useI18n } from "@/lib/i18n/client";
 
 export const DRAWER_WIDTH = 260;
@@ -60,23 +59,16 @@ function Brand() {
 }
 
 function LanguageSwitcher() {
-  const { locale, t } = useI18n();
-  const router = useRouter();
-  const [pending, startTransition] = React.useTransition();
+  const { locale, t, setLocale } = useI18n();
 
   return (
     <ToggleButtonGroup
       exclusive
       size="small"
       value={locale}
-      disabled={pending}
       aria-label={t.nav.language}
       onChange={(_, value: Locale | null) => {
-        if (!value || value === locale) return;
-        startTransition(async () => {
-          await setLocale(value);
-          router.refresh();
-        });
+        if (value) setLocale(value);
       }}
       sx={{
         alignSelf: "center",
@@ -102,8 +94,13 @@ function LanguageSwitcher() {
   );
 }
 
+async function logout() {
+  await fetch("/api/logout", { method: "POST" });
+  window.location.href = "/";
+}
+
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {
-  const { data: session } = useSession();
+  const { data: me } = useMe();
   const pathname = usePathname();
   const { t } = useI18n();
 
@@ -133,7 +130,7 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
           </ListItemIcon>
           <ListItemText primary={t.nav.home} />
         </ListItemButton>
-        {session?.user && (
+        {me?.admin && (
           <ListItemButton
             component={Link}
             href="/admin"
@@ -152,9 +149,9 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
       <Box sx={{ flexGrow: 1 }} />
 
       {/* The admin area is never linked publicly: admins reach /login directly */}
-      {session?.user && (
+      {me?.admin && (
         <List>
-          <ListItemButton onClick={() => signOut({ callbackUrl: "/" })} sx={itemSx}>
+          <ListItemButton onClick={logout} sx={itemSx}>
             <ListItemIcon sx={{ color: "inherit", minWidth: 40 }}>
               <LogoutIcon />
             </ListItemIcon>

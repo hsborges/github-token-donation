@@ -5,11 +5,14 @@ Guidance for AI coding agents working in this repository.
 ## Project
 
 Next.js (App Router) app that collects GitHub OAuth access tokens donated by trusted people for research data
-mining. Donors authorize a GitHub OAuth App, the token is validated against the GitHub API and stored in SQLite,
-and admins list the tokens behind a credentials login. Treat donated tokens as secrets in every change.
+mining. Donors authorize a GitHub OAuth App, the token is validated against the GitHub API and stored in Cloudflare
+D1, and admins list the tokens behind a credentials login. Treat donated tokens as secrets in every change.
 
-Stack: Next.js 16, React 19, TypeScript, MUI 9 (Emotion), next-auth v4 (credentials + JWT), `node:sqlite`,
-emailjs, SWR, Biome.
+Stack: Next.js 16 (static export), React 19, TypeScript, MUI 9 (Emotion), Cloudflare Workers + D1, emailjs, SWR,
+Biome.
+
+It must fit the Workers free plan, which allows **10 ms of CPU per request**. That is why pages are static files and
+only `/api/*` runs in the Worker: don't add server rendering, and keep heavy work out of the Worker.
 
 ## Commands
 
@@ -17,43 +20,51 @@ Use **Yarn 1** (`yarn.lock`) on **Node 24** (`.nvmrc`). Never use npm/pnpm or co
 
 | Task                    | Command                                 |
 | ----------------------- | --------------------------------------- |
-| Dev server              | `yarn dev`                              |
+| Dev server (pages)      | `yarn dev` (needs `dev:api`)            |
+| Dev server (API + D1)   | `yarn dev:api`                          |
 | Lint + format check     | `yarn lint` (`biome check .`)           |
 | Auto-fix + format       | `yarn format` (`biome check --write .`) |
 | Typecheck               | `yarn typecheck`                        |
-| Production build        | `yarn build`                            |
+| Production build        | `yarn build` (static export in `out/`)  |
+| API tests (after build) | `yarn test`                             |
 | Local Mailpit (emails)  | `docker compose up -d`                  |
 
-Before finishing a change, run `yarn lint && yarn typecheck && yarn build` — this mirrors CI
-(`.github/workflows/ci.yml`). Running the app needs `NEXTAUTH_SECRET` (any value works locally).
+Before finishing a change, run `yarn lint && yarn typecheck && yarn build && yarn test` — this
+mirrors CI (`.github/workflows/ci.yml`).
 
 ## Layout
 
 ```
 app/
-  page.tsx                  Public donation page (server component)
-  login/page.tsx            Admin login (client)
+  page.tsx                  Public donation page
+  login/page.tsx            Admin login
   (admin)/                  Admin area; layout.tsx redirects to /login without a session
-  api/github/authorize/     Starts OAuth: sets `state` cookie, redirects to GitHub
-  api/github/               OAuth callback: exchange code, validate, store, email, set donation cookie
-  api/admin/                Lists tokens (session required)
-  api/auth/[...nextauth]/   next-auth handler
-auth.ts                     next-auth options (credentials from ADMIN_* env vars)
-proxy.ts                    Next 16 "middleware": guards /admin and /api/admin
+worker/
+  index.ts                  The whole API (routes table at the end of the file)
+  email.ts                  Admin notification emails
+  index.test.mts            API tests, run in the Workers runtime with GitHub mocked
+migrations/                 D1 schema
+wrangler.jsonc              Worker, static files and D1 configuration
+public/_headers             Security headers of the static files
 components/                 SideDrawer (nav), Alerta (status alerts), ThemeRegistry (MUI theme)
-context/ClientProvider.tsx  next-auth SessionProvider wrapper
 helpers/github.ts           GitHub API calls
 lib/                        Shared server/client modules (see below)
 ```
 
+API: `GET /api/github/authorize` starts OAuth (sets the `state` cookie); `GET /api/github` is the callback;
+`GET /api/me` tells the pages who the visitor is and the OAuth settings; `POST /api/login` and `/api/logout` manage the
+admin session; `GET /api/admin` lists the tokens (session required).
+
 `lib/` is the home for shared code:
 
 - `lib/i18n/` — internationalization (en, pt-BR): `config.ts` (locales, detection), `dictionaries/` (all
-  user-facing texts), `server.ts` (`getI18n()`), `client.tsx` (`useI18n()`), `actions.ts` (`setLocale`).
-- `lib/db.ts` — the only module touching the database (Node's built-in `node:sqlite`, file at `DB_PATH`).
-  Routes call its functions (`saveToken`, `listTokens`); never open `DatabaseSync` elsewhere.
-- `lib/cookies.ts` — cookie names and the donation cookie shape.
-- `lib/types.ts` — `GitHubUser`, `GitHubToken`.
+  user-facing texts), `client.tsx` (`I18nProvider`, `useI18n()`).
+- `lib/db.ts` — the only module touching the database. The Worker calls its functions (`saveToken`, `listTokens`)
+  with the `DB` binding. Type-checked only by `worker/tsconfig.json`.
+- `lib/session.ts` — stateless admin session, signed with `ADMIN_PASSWORD_SECRET` (Worker only).
+- `lib/api.ts` — SWR fetcher and `useMe()` for the pages.
+- `lib/cookies.ts` — cookie names, parsing and serialization, and the donation cookie shape.
+- `lib/types.ts` — `GitHubUser`, `GitHubToken` and the API responses (`Me`, `DonatedToken`).
 
 ## Code conventions
 
@@ -65,11 +76,10 @@ lib/                        Shared server/client modules (see below)
   `import GitHubIcon from "@mui/icons-material/GitHub"`). Style with the `sx` prop and theme tokens
   (`primary`, `text.secondary`, …); avoid hard-coded colors outside `ThemeRegistry.tsx` / `SideDrawer.tsx`.
   The theme supports light and dark (`colorSchemes`) — check both when changing UI.
-- **Server components by default.** Add `"use client"` only for interactivity (state, effects, SWR,
-  next-auth/react). Read cookies and search params on the server (`await cookies()`, `await searchParams`).
-- **Route files** (`route.ts[x]`) export only HTTP handlers and Next route config (`dynamic`, …). Put
-  shared constants and helpers in `lib/`.
-- **Env vars** are for configuration and secrets only, read at runtime via `process.env.X` on the server.
+- **Pages are static.** No cookies, headers, server actions, route handlers or per-request data in `app/`: pages get
+  everything about the visitor from `/api/me` (`useMe()`) and the query string (`useSearchParams`).
+- **API routes** go in `worker/index.ts` and its `routes` table. `next dev` forwards `/api/*` to the Worker.
+- **Env vars** are for configuration and secrets only, read at runtime via `process.env.X` in the Worker.
   Never put user-facing text in env vars, and avoid `NEXT_PUBLIC_*`. Document new variables in
   `.env.development` with a working local default. That file is committed: never put real secrets in it
   (personal values go in the gitignored `.env.local`), and don't define keys there that developers must
@@ -82,39 +92,35 @@ lib/                        Shared server/client modules (see below)
 - No hard-coded user-facing strings in components: add the key to `lib/i18n/dictionaries/en.ts` (the
   reference, which defines the `Dictionary` type) and translate it in `pt-BR.ts` — the typecheck fails if a
   key is missing. Use functions for interpolation/plurals, e.g. `received: (count: number) => …`.
-- Server components: `const { t, locale } = await getI18n()`. Client components: `const { t, locale } =
-  useI18n()`. Pass the locale (not the dictionary) across the server/client boundary — functions in
-  dictionaries can't be serialized.
+- Components: `const { t, locale } = useI18n()`. Nothing renders until the locale is known in the browser.
 - Format dates/numbers with `Intl.*` using the active `locale`. MUI's built-in texts come from its locale
   packs, applied in `ThemeRegistry.tsx`.
-- Locale precedence: `locale` cookie (EN/PT switcher) > `Accept-Language` > `en`. URLs are not localized.
+- Locale precedence: `locale` cookie (EN/PT switcher) > `navigator.languages` > `en`. URLs are not localized.
 - Admin notification emails use `ADMIN_LOCALE` (default `pt-BR`), not the donor's language.
 
 ## Database
 
 - No ORM or query builder: plain SQL with prepared statements and `?` placeholders — never interpolate values.
-- The schema lives in `lib/db.ts` (`CREATE TABLE IF NOT EXISTS … STRICT`). Make schema changes additive and
-  idempotent there, since it runs on every start.
+- The schema lives in `migrations/` (applied with `wrangler d1 migrations apply`). Never edit an applied migration: add
+  a new numbered file, and keep changes additive so the previous version of the Worker still works.
 - Store dates as ISO-8601 text and lists/objects as JSON text; map rows back to `lib/types.ts` shapes.
 - Don't add database dependencies (drivers, knex, ORMs) without discussing it first.
-- SQLite requires a persistent disk and a single app instance; don't introduce changes that assume
-  serverless or horizontal scaling.
+- D1's free plan bills rows read: the admin list reads every token on each refresh.
 
 ## Security rules (do not regress)
 
 - Donated tokens never reach the donor's browser: no tokens in client-readable cookies, URLs, or logs.
   The only cookie set after donating is the `httpOnly` donation cookie (login/name).
-- Every admin API must check `getServerSession(authOptions)` itself, in addition to `proxy.ts`.
+- Every admin API must check `isAdmin(req)` itself. The `/admin` page is a public static file: never put data in it.
 - Keep the OAuth `state` check in the callback, and validate tokens with GitHub (`response.ok`) before storing.
-- Escape any user-provided value inserted into HTML (see `escapeHtml` in `app/api/github/route.tsx`).
-- Compare secrets with `timingSafeEqual` (see `auth.ts`).
-- The SQLite file (`DB_PATH`, default `data/tokens.db`) contains every token: keep it gitignored, outside
-  `public/`, and never serve or log it.
+- Escape any user-provided value inserted into HTML (see `escapeHtml` in `worker/email.ts`).
+- Compare secrets with `safeEqual` (see `lib/session.ts`).
+- The database contains every token: never commit, serve or log a copy of it.
 
 ## Dependencies
 
 - `typescript` stays on 6.x: TypeScript 7 has no JS API, which Next.js needs for build-time type checking.
-- `next-auth` stays on v4 until v5 is stable; `@types/node` tracks the Node major in `.nvmrc`.
+- `@types/node` tracks the Node major in `.nvmrc`.
 - `@biomejs/biome` is pinned to an exact version.
 - Dependabot (`.github/dependabot.yml`) encodes these holds — update it if a constraint changes.
 

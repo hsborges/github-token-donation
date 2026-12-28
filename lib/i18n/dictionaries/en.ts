@@ -45,12 +45,12 @@ export const en = {
   },
   login: {
     title: "Admin",
-    user: "User",
+    email: "Email",
     password: "Password",
     showPassword: "Show password",
     hidePassword: "Hide password",
     submit: "Login",
-    invalid: "Invalid username or password",
+    invalid: "Invalid email or password",
   },
   admin: {
     title: "Donated tokens",

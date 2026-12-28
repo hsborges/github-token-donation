@@ -1,3 +1,5 @@
+import type { DonationCookie } from "@/lib/cookies";
+
 export interface GitHubUser {
   [key: string]: unknown;
   id: number;
@@ -18,4 +20,20 @@ export interface GitHubToken {
   access_token: string;
   scopes?: string[];
   donated_at: Date;
+}
+
+// Item of GET /api/admin
+export interface DonatedToken {
+  user: { id: number; login: string; name: string | null };
+  access_token: string;
+  scopes: string[];
+  donated_at: string;
+}
+
+// Response of GET /api/me: what the static pages need to know about the visitor and the OAuth App
+export interface Me {
+  admin: boolean;
+  donor: DonationCookie | null;
+  clientId: string;
+  scopes: string[];
 }
