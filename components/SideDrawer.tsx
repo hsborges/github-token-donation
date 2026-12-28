@@ -29,7 +29,7 @@ import { useI18n } from "@/lib/i18n/client";
 
 export const DRAWER_WIDTH = 260;
 
-const REPOSITORY_URL = "https://github.com/gittrends-app/github-token-donation";
+const REPOSITORY_URL = "https://github.com/hsborges/github-token-donation";
 
 const brandBackground = "linear-gradient(180deg, #2f7d7c 0%, #1f5b5a 100%)";
 

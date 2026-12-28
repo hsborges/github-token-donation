@@ -2,7 +2,7 @@
 
 # GitHub Token Donation
 
-[![CI](https://github.com/gittrends-app/github-token-donation/actions/workflows/ci.yml/badge.svg)](https://github.com/gittrends-app/github-token-donation/actions/workflows/ci.yml)
+[![CI](https://github.com/hsborges/github-token-donation/actions/workflows/ci.yml/badge.svg)](https://github.com/hsborges/github-token-donation/actions/workflows/ci.yml)
 
 A small [Next.js](https://nextjs.org/) app for collecting GitHub OAuth access tokens donated by people who want to support
 research projects that mine GitHub data. Donors authorize a GitHub OAuth App; the resulting token is stored in SQLite and
