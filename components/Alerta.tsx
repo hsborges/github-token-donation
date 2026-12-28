@@ -32,7 +32,10 @@ export default function Alerta({
   const errors: Record<string, string> = t.alerts.errors;
   const errorText = error && Object.hasOwn(errors, error) ? errors[error] : errors.unexpected;
 
-  const handleClose = (_event?: React.SyntheticEvent | Event, reason?: SnackbarCloseReason) => {
+  const handleClose = (
+    _event?: React.SyntheticEvent | Event | null,
+    reason?: SnackbarCloseReason,
+  ) => {
     if (reason === "clickaway") return;
     setOpen(false);
     router.replace(pathname, { scroll: false });
