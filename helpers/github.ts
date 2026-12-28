@@ -6,7 +6,7 @@ const GH_BASE_URL = "https://api.github.com/";
 export const ghClientId = process.env.GH_CLIENT_ID || "";
 export const ghScopes = (process.env.GH_SCOPES || "public_repo,read:user")
   .split(",")
-  .map((scope) => scope.trim())
+  .map((scope: string) => scope.trim())
   .filter(Boolean);
 
 export async function getGithubProfile(

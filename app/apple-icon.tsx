@@ -3,6 +3,7 @@ import Logo from "@/components/Logo";
 
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
+export const dynamic = "force-static"; // required by the static export
 
 // iOS applies its own rounded mask, so the background fills the whole square
 export default function AppleIcon() {

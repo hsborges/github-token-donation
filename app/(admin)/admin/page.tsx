@@ -29,14 +29,9 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import useSWR from "swr";
+import { fetcher } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/client";
-import type { GitHubToken } from "@/lib/types";
-
-const fetcher = async (url: string) => {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
-  return res.json();
-};
+import type { DonatedToken } from "@/lib/types";
 
 function maskToken(token: string) {
   return token.length > 12
@@ -74,7 +69,7 @@ export default function AdminPage() {
     isLoading,
     isValidating,
     mutate,
-  } = useSWR<GitHubToken[]>("/api/admin", fetcher, { refreshInterval: 30_000 });
+  } = useSWR<DonatedToken[]>("/api/admin", fetcher, { refreshInterval: 30_000 });
   const { locale, t } = useI18n();
   const dateFormat = React.useMemo(
     () => new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }),

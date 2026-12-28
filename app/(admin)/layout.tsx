@@ -1,11 +1,17 @@
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import type * as React from "react";
-import { authOptions } from "@/auth";
+"use client";
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) redirect("/login");
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { useMe } from "@/lib/api";
 
-  return <>{children}</>;
+// Only avoids showing an empty admin page to visitors: the data is protected by the API itself
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const { data: me } = useMe();
+
+  React.useEffect(() => {
+    if (me && !me.admin) router.replace("/login");
+  }, [me, router]);
+
+  return me?.admin ? children : null;
 }

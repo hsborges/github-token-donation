@@ -14,13 +14,14 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
 import * as React from "react";
+import { useMe } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/client";
 
 export default function LoginPage() {
   const router = useRouter();
   const { t } = useI18n();
+  const { mutate } = useMe();
 
   const [showPassword, setShowPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
@@ -28,21 +29,16 @@ export default function LoginPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const body = new FormData(event.currentTarget);
 
     setLoading(true);
     setError(false);
-    const result = await signIn("credentials", {
-      user: form.get("user"),
-      password: form.get("password"),
-      redirect: false,
-    });
+    const response = await fetch("/api/login", { method: "POST", body }).catch(() => null);
     setLoading(false);
 
-    // next-auth v4 reports `ok: true` even for rejected credentials, so rely on `error`
-    if (result && !result.error) {
+    if (response?.ok) {
+      await mutate();
       router.push("/admin");
-      router.refresh();
     } else {
       setError(true);
     }
@@ -65,8 +61,9 @@ export default function LoginPage() {
             {error && <Alert severity="error">{t.login.invalid}</Alert>}
 
             <TextField
-              name="user"
-              label={t.login.user}
+              name="email"
+              type="email"
+              label={t.login.email}
               autoComplete="username"
               required
               fullWidth

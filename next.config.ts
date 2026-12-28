@@ -3,22 +3,18 @@ import packageJson from "./package.json";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  poweredByHeader: false,
+  images: { unoptimized: true },
   env: {
     APP_VERSION: packageJson.version,
   },
-  async headers() {
-    return [
-      {
-        source: "/:path*",
-        headers: [
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Production is a static export served by the Worker; `next dev` forwards the API to `yarn dev:api`
+  ...(process.env.NODE_ENV === "production"
+    ? { output: "export" }
+    : {
+        rewrites: async () => [
+          { source: "/api/:path*", destination: "http://localhost:8790/api/:path*" },
         ],
-      },
-    ];
-  },
+      }),
 };
 
 export default nextConfig;

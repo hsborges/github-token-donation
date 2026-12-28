@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   check:
-    name: Lint, typecheck & build
+    name: Lint, typecheck, build & test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -39,6 +39,9 @@ jobs:
 
       - name: Build
         run: yarn build
+
+      - name: Test
+        run: yarn test
 
       - name: Audit production dependencies
         run: yarn audit --groups dependencies --level high

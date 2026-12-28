@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "github-token-donation",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // `next dev` forwards /api to this port (see next.config.ts)
+  "dev": { "port": 8790 },
+  // The static export is served directly; only the API runs the Worker (and counts towards its limits)
+  "assets": {
+    "directory": "out",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "github-token-donation", "migrations_dir": "migrations" }
+  ]
+}

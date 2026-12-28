@@ -48,3 +48,7 @@ next-env.d.ts
 *.swp
 *.swo
 *~
+
+# cloudflare (local D1 data and build cache)
+/.wrangler
+.dev.vars*

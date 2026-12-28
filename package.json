@@ -8,10 +8,11 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:api": "mkdir -p out && touch .env.local && wrangler d1 migrations apply DB --local && wrangler dev --env-file .env.development --env-file .env.local",
     "build": "next build",
-    "start": "next start",
     "lint": "biome check .",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p worker",
+    "test": "node --test 'worker/*.test.mts'",
     "format": "biome check --write .",
     "prepare": "husky",
     "np": "np --no-tests"
@@ -25,14 +26,13 @@
     "@mui/material-nextjs": "^9.4.0",
     "emailjs": "^5.0.3",
     "next": "^16.3.8",
-    "next-auth": "^4.24.15",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "sharp": "^0.35.5",
     "swr": "^2.5.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
     "@types/node": "^24",
@@ -42,7 +42,8 @@
     "cz-conventional-changelog": "^3.3.0",
     "husky": "^9.1.7",
     "np": "^12.1.1",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "wrangler": "^4.177.0"
   },
   "config": {
     "commitizen": {

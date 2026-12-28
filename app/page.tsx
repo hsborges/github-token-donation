@@ -1,3 +1,5 @@
+"use client";
+
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import Box from "@mui/material/Box";
@@ -10,41 +12,28 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { cookies } from "next/headers";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import Alerta from "@/components/Alerta";
 import DonateButton from "@/components/DonateButton";
-import { ghClientId, ghScopes } from "@/helpers/github";
-import { DONATION_COOKIE, type DonationCookie } from "@/lib/cookies";
-import { getI18n } from "@/lib/i18n/server";
+import { useMe } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/client";
 import { isDonationOutcome } from "@/lib/types";
 
-function readDonation(value: string | undefined): DonationCookie | undefined {
-  if (!value) return undefined;
-  try {
-    const donation = JSON.parse(value) as DonationCookie;
-    return typeof donation?.login === "string" ? donation : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string; donation?: string }>;
-}) {
-  const [{ error, donation }, cookieStore, { t }] = await Promise.all([
-    searchParams,
-    cookies(),
-    getI18n(),
-  ]);
+export default function HomePage() {
+  const { t } = useI18n();
+  const { data: me, isLoading } = useMe();
+  const searchParams = useSearchParams();
+  const error = searchParams.get("error") ?? undefined;
+  const donation = searchParams.get("donation") ?? undefined;
   // Widened for lookups by arbitrary scope strings; the dictionaries still enforce every key
   const scopeLabels: Record<string, string> = t.scopes;
-  const donor = readDonation(cookieStore.get(DONATION_COOKIE)?.value);
-  const revokeUrl = ghClientId
-    ? `https://github.com/settings/connections/applications/${ghClientId}`
+  const donor = me?.donor ?? undefined;
+  const revokeUrl = me?.clientId
+    ? `https://github.com/settings/connections/applications/${me.clientId}`
     : "https://github.com/settings/applications";
+
+  if (isLoading) return null;
 
   return (
     <Box
@@ -101,7 +90,7 @@ export default async function HomePage({
               </Typography>
             </Stack>
             <List dense disablePadding>
-              {ghScopes.map((scope) => (
+              {me?.scopes.map((scope) => (
                 <ListItem key={scope} disableGutters>
                   <ListItemIcon sx={{ minWidth: 32 }}>
                     <CheckCircleOutlineIcon color="success" fontSize="small" />

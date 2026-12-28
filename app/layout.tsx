@@ -1,23 +1,19 @@
 import Box from "@mui/material/Box";
 import type { Metadata, Viewport } from "next";
-import { getServerSession } from "next-auth";
 import type * as React from "react";
-import { authOptions } from "@/auth";
 import SideDrawer from "@/components/SideDrawer";
 import ThemeRegistry from "@/components/ThemeRegistry/ThemeRegistry";
-import SessionProvider from "@/context/ClientProvider";
+import { getDictionary } from "@/lib/i18n";
 import { I18nProvider } from "@/lib/i18n/client";
-import { getI18n } from "@/lib/i18n/server";
 
 import "./globals.css";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getI18n();
-  return {
-    title: { default: t.app.name, template: `%s · ${t.app.name}` },
-    description: t.app.description,
-  };
-}
+const { app } = getDictionary("en");
+
+export const metadata: Metadata = {
+  title: { default: app.name, template: `%s · ${app.name}` },
+  description: app.description,
+};
 
 export const viewport: Viewport = {
   themeColor: [
@@ -26,32 +22,28 @@ export const viewport: Viewport = {
   ],
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [session, { locale }] = await Promise.all([getServerSession(authOptions), getI18n()]);
-
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang="en">
       <body>
-        <ThemeRegistry locale={locale}>
-          <I18nProvider locale={locale}>
-            <SessionProvider session={session}>
-              <Box sx={{ display: { md: "flex" }, minHeight: "100dvh" }}>
-                <SideDrawer />
-                <Box
-                  component="main"
-                  sx={{
-                    flexGrow: 1,
-                    minWidth: 0,
-                    px: { xs: 2, sm: 4, lg: 8 },
-                    py: { xs: 3, md: 6 },
-                  }}
-                >
-                  {children}
-                </Box>
+        <I18nProvider>
+          <ThemeRegistry>
+            <Box sx={{ display: { md: "flex" }, minHeight: "100dvh" }}>
+              <SideDrawer />
+              <Box
+                component="main"
+                sx={{
+                  flexGrow: 1,
+                  minWidth: 0,
+                  px: { xs: 2, sm: 4, lg: 8 },
+                  py: { xs: 3, md: 6 },
+                }}
+              >
+                {children}
               </Box>
-            </SessionProvider>
-          </I18nProvider>
-        </ThemeRegistry>
+            </Box>
+          </ThemeRegistry>
+        </I18nProvider>
       </body>
     </html>
   );
