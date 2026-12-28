@@ -18,6 +18,8 @@ export async function getGithubProfile(
       Authorization: `Bearer ${token}`,
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
+      // Required by GitHub, and Workers send none by default
+      "User-Agent": "github-token-donation",
     },
     cache: "no-store",
   });

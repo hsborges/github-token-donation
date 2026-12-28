@@ -4,6 +4,8 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Variables are defined in the dashboard or as secrets: without this, each deploy deletes the plain ones
+  "keep_vars": true,
   // `next dev` forwards /api to this port (see next.config.ts)
   "dev": { "port": 8790 },
   // The static export is served directly; only the API runs the Worker (and counts towards its limits)

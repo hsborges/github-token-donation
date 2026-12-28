@@ -2,6 +2,7 @@
 
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
@@ -22,18 +23,21 @@ import { isDonationOutcome } from "@/lib/types";
 
 export default function HomePage() {
   const { t } = useI18n();
-  const { data: me, isLoading } = useMe();
+  const { data: me, error: loadError } = useMe();
   const searchParams = useSearchParams();
   const error = searchParams.get("error") ?? undefined;
   const donation = searchParams.get("donation") ?? undefined;
+  // Without the scopes, donors would not know what they are authorizing
+  if (!me) {
+    return loadError ? <Alert severity="error">{t.alerts.errors.unexpected}</Alert> : null;
+  }
+
   // Widened for lookups by arbitrary scope strings; the dictionaries still enforce every key
   const scopeLabels: Record<string, string> = t.scopes;
-  const donor = me?.donor ?? undefined;
-  const revokeUrl = me?.clientId
+  const donor = me.donor ?? undefined;
+  const revokeUrl = me.clientId
     ? `https://github.com/settings/connections/applications/${me.clientId}`
     : "https://github.com/settings/applications";
-
-  if (isLoading) return null;
 
   return (
     <Box
@@ -90,7 +94,7 @@ export default function HomePage() {
               </Typography>
             </Stack>
             <List dense disablePadding>
-              {me?.scopes.map((scope) => (
+              {me.scopes.map((scope) => (
                 <ListItem key={scope} disableGutters>
                   <ListItemIcon sx={{ minWidth: 32 }}>
                     <CheckCircleOutlineIcon color="success" fontSize="small" />
