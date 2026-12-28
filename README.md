@@ -91,6 +91,10 @@ in CI).
 ## Continuous integration
 
 - **CI** (`.github/workflows/ci.yml`): Biome lint/format, typecheck, build and tests on every push and pull request.
+- **Deploy** (`.github/workflows/deploy.yml`): every `v*` tag (created by `yarn np`) is checked, migrates the D1 database
+  and is deployed to Cloudflare. It needs `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers" plus D1 Edit) and
+  `CLOUDFLARE_ACCOUNT_ID` as secrets of the `production` environment. Undo a release with `yarn wrangler rollback`, which
+  does not revert the database.
 - **Commitlint** (`.github/workflows/commitlint.yml`): validates the commit messages of pull requests.
 - **Dependabot** (`.github/dependabot.yml`): weekly, grouped updates for npm packages and GitHub Actions.
 

@@ -128,7 +128,8 @@ admin session; `GET /api/admin` lists the tokens (session required).
 
 - Conventional Commits, enforced by commitlint (Husky `commit-msg` hook and the PR workflow). Lowercase type;
   the history writes descriptions in Portuguese, e.g. `fix: corrige nome do parametro (scopes -> scope)`.
-- Releases use `yarn np` (bumps `package.json`, creates the `vX.Y.Z` commit and tag; nothing is published).
+- Releases use `yarn np` (bumps `package.json`, creates the `vX.Y.Z` commit and tag; nothing goes to npm).
+  Pushing the tag deploys to production (`.github/workflows/deploy.yml`).
 - The app version is embedded as `APP_VERSION` (shown in the sidebar footer).
 - Donating again is always allowed: `saveToken` upserts by GitHub user id and returns `created`/`updated`,
   which the callback passes to the home page as `?donation=` (toast) and to the admin email subject.
