@@ -4,6 +4,8 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "token-donation.hsborges.dev", "custom_domain": true }],
+  "workers_dev": false,
   // Variables are defined in the dashboard or as secrets: without this, each deploy deletes the plain ones
   "keep_vars": true,
   // `next dev` forwards /api to this port (see next.config.ts)
